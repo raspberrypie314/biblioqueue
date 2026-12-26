@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Biblioqueue</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+  <div class="header-inner">
+    <div class="logo">
+      Biblioqueue
+    </div>
+    <div class="search-box">
+      <i class="fa-solid fa-magnifying-glass search-icon"></i>
+      <input type="text" id="searchInput" placeholder="Cari judul, penulis, atau genre..." autocomplete="off">
+      <button class="clear-btn" id="clearBtn" aria-label="Hapus pencarian">
+        <i class="fa-solid fa-xmark"></i>
+      </button>
+    </div>
+  </div>
+</header>
+
+<main>
+  <div class="hero"></div>
+
+  <div class="genre-filter">
+    <select id="genreSelect">
+      <option value="all">Semua Genre</option>
+    </select>
+  </div>
+
+  <div class="book-grid" id="bookGrid"></div>
+
+  <div class="empty" id="emptyState">
+    <div class="empty-icon"><i class="fa-solid fa-book"></i></div>
+    <h3>Buku tidak ditemukan</h3>
+    <p>Coba kata kunci lain, ya!</p>
+  </div>
+</main>
+
+<footer>
+  <p>&copy; 2026 BiblioQueue — Perpustakaan Digital. Data bersifat statis (hardcode).</p>
+</footer>
+
+<div class="modal-overlay" id="modalOverlay">
+  <div class="modal" role="dialog" aria-modal="true">
+    <button class="modal-close" id="modalClose" aria-label="Tutup">
+      <i class="fa-solid fa-xmark"></i>
+    </button>
+    <div class="modal-content" id="modalContent"></div>
+  </div>
+</div>
+
+<script src="data.js"></script>
+<script>
+/* ================= ELEMEN ================= */
+const bookGrid     = document.getElementById('bookGrid');
+const searchInput  = document.getElementById('searchInput');
+const clearBtn     = document.getElementById('clearBtn');
+const emptyState   = document.getElementById('emptyState');
+const genreSelect  = document.getElementById('genreSelect');
+const modalOverlay = document.getElementById('modalOverlay');
+const modalContent = document.getElementById('modalContent');
+const modalClose   = document.getElementById('modalClose');
+
+/* ================= RENDER GENRE OPTIONS ================= */
+function renderGenreOptions(){
+  const genres = [...new Set(Object.values(GENRES))];
+
+  genres.forEach(name => {
+    const opt = document.createElement('option');
+    opt.value = name;
+    opt.textContent = name;
+    genreSelect.appendChild(opt);
+  });
+}
+
+/* ================= RENDER BUKU ================= */
+function renderBooks(list){
+  bookGrid.innerHTML = '';
+
+  if(list.length === 0){
+    emptyState.classList.add('visible');
+    return;
+  }
+
+  emptyState.classList.remove('visible');
+
+  list.forEach(book => {
+    const card = document.createElement('article');
+    card.className = 'book-card';
+    card.dataset.id = book.id;
+
+    card.innerHTML = `
+      <div class="cover-wrap">
+        <span class="year-badge">${book.tahun}</span>
+        <img src="${book.cover_buku}" alt="Cover ${book.judul}"
+             loading="lazy"
+             onerror="this.src='https://via.placeholder.com/300x450/1e293b/94a3b8?text=No+Cover'">
+      </div>
+      <div class="card-body">
+        <h3 class="card-title">${book.judul}</h3>
+        <p class="card-author">${book.penulis}</p>
+        <div class="card-meta">
+          <span class="meta-pill"><i class="fa-solid fa-file-lines"></i> ${book.halaman} hal</span>
+          <span class="meta-pill">${GENRES[book.genre_id] || 'Umum'}</span>
+        </div>
+      </div>
+    `;
+
+    card.addEventListener('click', () => openModal(book));
+    bookGrid.appendChild(card);
+  });
+}
+
+/* ================= SEARCH + FILTER ================= */
+function filterBooks(){
+  const query = searchInput.value.trim().toLowerCase();
+  const genre = genreSelect.value;
+
+  clearBtn.classList.toggle('visible', query.length > 0);
+
+  let hasil = BOOKS;
+
+  if(genre !== 'all'){
+    hasil = hasil.filter(book => GENRES[book.genre_id] === genre);
+  }
+
+  if(query){
+    hasil = hasil.filter(book => {
+      const genreNama = (GENRES[book.genre_id] || '').toLowerCase();
+      return (
+        book.judul.toLowerCase().includes(query) ||
+        book.penulis.toLowerCase().includes(query) ||
+        genreNama.includes(query) ||
+        String(book.tahun).includes(query)
+      );
+    });
+  }
+
+  renderBooks(hasil);
+}
+
+/* ================= MODAL ================= */
+function openModal(book){
+  modalContent.innerHTML = `
+    <img class="modal-cover" src="${book.cover_buku}" alt="Cover ${book.judul}"
+         onerror="this.src='https://via.placeholder.com/300x450/1e293b/94a3b8?text=No+Cover'">
+    <div class="modal-info">
+      <h2>${book.judul}</h2>
+      <p class="modal-author"><i class="fa-solid fa-pen-nib"></i> ${book.penulis}</p>
+      <div class="modal-tags">
+        <span class="tag"><i class="fa-solid fa-calendar"></i> ${book.tahun}</span>
+        <span class="tag"><i class="fa-solid fa-file-lines"></i> ${book.halaman} halaman</span>
+        <span class="tag"><i class="fa-solid fa-tag"></i> ${GENRES[book.genre_id] || 'Umum'}</span>
+      </div>
+      <p class="modal-desc">${book.deskripsi}</p>
+      <div class="modal-actions">
+        <a class="btn btn-primary" href="${book.file_buku}" target="_blank" rel="noopener">
+          <i class="fa-solid fa-book-open"></i> Baca Buku
+        </a>
+        <button class="btn btn-secondary" onclick="closeModal()">
+          <i class="fa-solid fa-xmark"></i> Tutup
+        </button>
+      </div>
+    </div>
+  `;
+  modalOverlay.classList.add('open');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeModal(){
+  modalOverlay.classList.remove('open');
+  document.body.style.overflow = '';
+}
+
+/* ================= EVENT ================= */
+searchInput.addEventListener('input', filterBooks);
+genreSelect.addEventListener('change', filterBooks);
+
+clearBtn.addEventListener('click', () => {
+  searchInput.value = '';
+  filterBooks();
+  searchInput.focus();
+});
+
+modalClose.addEventListener('click', closeModal);
+modalOverlay.addEventListener('click', e => {
+  if(e.target === modalOverlay) closeModal();
+});
+document.addEventListener('keydown', e => {
+  if(e.key === 'Escape') closeModal();
+});
+
+/* ================= INIT ================= */
+renderGenreOptions();
+renderBooks(BOOKS);
+</script>
+</body>
+</html>
